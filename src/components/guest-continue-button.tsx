@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { UserRound } from "lucide-react";
 import { enableGuestMode } from "@/lib/guest-store";
 
@@ -12,14 +11,13 @@ export function GuestContinueButton({
   label?: string;
   className?: string;
 }) {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
 
   function handleGuest() {
     if (busy) return;
     setBusy(true);
     enableGuestMode();
-    router.push("/tailor");
+    window.location.assign("/careerflow/tailor");
   }
 
   return (

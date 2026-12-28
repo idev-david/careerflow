@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { GuestContinueButton } from "@/components/guest-continue-button";
 
 export default function HomePage() {
@@ -15,7 +15,7 @@ export default function HomePage() {
         </nav>
       </header>
       <section className="welcome-hero">
-        <div className="eyebrow"><span className="status-dot" /> YOUR JOB SEARCH, IN MOTION</div>
+        <div className="eyebrow">YOUR JOB SEARCH, IN MOTION</div>
         <h1>Make your next move<br /><span>feel more manageable.</span></h1>
         <p>Tailor your resume and cover letter to each role using your real experience, then keep every application organized.</p>
         <div className="hero-actions">
@@ -23,7 +23,7 @@ export default function HomePage() {
           <GuestContinueButton />
           <Link href="/login" className="button button-secondary">I already have an account</Link>
         </div>
-        <div className="welcome-note"><span className="note-icon"><Sparkles size={17} /></span><span>Built for your real experience. Your applications stay yours.</span></div>
+        <div className="welcome-note"><span>Built for your real experience. Your applications stay yours.</span></div>
       </section>
       <footer className="landing-footer"><span className="wordmark footer-brand"><Image src="/careerflow/careerflow-logo.svg" alt="Careerflow" width={126} height={32} /></span><span>A thoughtful home for your job search.</span></footer>
     </main>

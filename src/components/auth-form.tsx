@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -12,7 +11,6 @@ import { GuestContinueButton } from "@/components/guest-continue-button";
 type Props = { mode: "login" | "signup" };
 
 export function AuthForm({ mode }: Props) {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -29,14 +27,14 @@ export function AuthForm({ mode }: Props) {
         if (error) throw error;
         clearGuestMode();
         if (!data.session) { setSuccess(true); setMessage("Check your email to confirm your account, then come back here to sign in."); }
-        else router.push("/tailor");
+        else { window.location.assign("/careerflow/tailor"); return; }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         clearGuestMode();
-        router.push("/tailor");
+        window.location.assign("/careerflow/tailor");
+        return;
       }
-      router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Something went wrong. Please try again.");
     } finally { setBusy(false); }
