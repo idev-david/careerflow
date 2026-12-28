@@ -4,8 +4,11 @@ import { CvUpload } from "@/components/cv-upload";
 import { CvExtractButton } from "@/components/cv-extract-button";
 import { CvDeleteButton } from "@/components/cv-delete-button";
 import { createClient } from "@/lib/supabase/server";
+import { isGuestRequest } from "@/lib/auth-mode";
+import { GuestMyCvView } from "@/components/guest-workspace-views";
 
 export default async function MyCvPage() {
+  if (await isGuestRequest()) return <GuestMyCvView />;
   const supabase = await createClient();
   const { data: resumes } = await supabase.from("resumes").select("id, file_name, size_bytes, created_at, is_current, parse_status, extracted_text").order("created_at", { ascending: false });
   const current = resumes?.find((resume) => resume.is_current);

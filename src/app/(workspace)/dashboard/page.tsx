@@ -2,10 +2,13 @@ import Link from "next/link";
 import { ArrowRight, BriefcaseBusiness, CalendarClock, CircleCheck, FileText, Plus } from "lucide-react";
 import { CreateApplicationLink, PageHeading } from "@/components/app-shell";
 import { createClient } from "@/lib/supabase/server";
+import { isGuestRequest } from "@/lib/auth-mode";
+import { GuestDashboardView } from "@/components/guest-workspace-views";
 
 const columns = ["Saved", "Preparing", "Applied", "Interviewing"];
 
 export default async function DashboardPage() {
+  if (await isGuestRequest()) return <GuestDashboardView />;
   const supabase = await createClient();
   const { data: applications } = await supabase.from("applications").select("id, title, company, status, location, follow_up_at").order("updated_at", { ascending: false }).limit(50);
   const rows = applications ?? [];

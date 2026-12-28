@@ -3,18 +3,33 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { ArrowRight, Check, Copy, Download, FileText, Save, Sparkles, WandSparkles } from "lucide-react";
+import {
+  getGuestAiRuns,
+  getGuestApplicationById,
+  MAX_GUEST_AI_RUNS,
+  saveGuestApplication,
+  setGuestAiRuns,
+} from "@/lib/guest-store";
 
-type ResumeOption = { id: string; file_name: string; parse_status: string };
+type ResumeOption = { id: string; file_name: string; parse_status: string; extracted_text?: string };
 export type Requirement = { requirement: string; importance: "essential" | "preferred"; fit: "strong" | "partial" | "gap"; evidence: string; suggestion: string };
 export type Result = { summary: string; requirements: Requirement[]; tailoredResume: string; coverLetter: string; supportingEvidence: string[] };
 type Generated = { applicationId: string; result: Result; pageTarget?: number };
 
-export function TailorWorkspace({ resumes }: { resumes: ResumeOption[] }) {
+export function TailorWorkspace({ resumes, isGuest = false }: { resumes: ResumeOption[]; isGuest?: boolean }) {
   const [generated, setGenerated] = useState<Generated | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [savedApplicationId, setSavedApplicationId] = useState("");
   const [progressStep, setProgressStep] = useState(0);
+  const [guestRuns, setGuestRuns] = useState(0);
+
+  useEffect(() => {
+    if (isGuest) setGuestRuns(getGuestAiRuns());
+  }, [isGuest]);
+
+  const guestLimitReached = isGuest && guestRuns >= MAX_GUEST_AI_RUNS;
+  const guestRemaining = Math.max(0, MAX_GUEST_AI_RUNS - guestRuns);
 
   useEffect(() => {
     if (!busy) return;
@@ -25,16 +40,52 @@ export function TailorWorkspace({ resumes }: { resumes: ResumeOption[] }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(""); setSavedApplicationId(""); setProgressStep(0); setGenerated(null);
     const form = new FormData(event.currentTarget);
+    const selectedResumeId = String(form.get("resumeId") || "");
+    const selectedResume = resumes.find((r) => r.id === selectedResumeId);
+    const title = String(form.get("title") || "");
+    const company = String(form.get("company") || "");
+    const jobDescription = String(form.get("jobDescription") || "");
+    const pageTarget = Number(form.get("pageTarget") || 2);
     try {
-      const response = await fetch("/careerflow/api/tailor", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
-        title: form.get("title"), company: form.get("company"), jobDescription: form.get("jobDescription"), resumeId: form.get("resumeId"), pageTarget: form.get("pageTarget"), consent: form.get("consent") === "on",
-      }) });
+      const response = await fetch("/careerflow/api/tailor", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          title,
+          company,
+          jobDescription,
+          resumeId: selectedResumeId,
+          resumeText: isGuest ? selectedResume?.extracted_text ?? "" : undefined,
+          pageTarget,
+          consent: form.get("consent") === "on",
+        }),
+      });
       const data = await response.json();
       if (!response.ok) {
+        if (typeof data.guestRunsUsed === "number") {
+          setGuestRuns(data.guestRunsUsed);
+          setGuestAiRuns(data.guestRunsUsed);
+        }
         setSavedApplicationId(typeof data.applicationId === "string" ? data.applicationId : "");
         throw new Error(data.error || "Could not prepare this application.");
       }
-      setGenerated(data as Generated);
+      const gen = data as Generated & { guestRunsUsed?: number };
+      if (isGuest) {
+        const nextUsed = typeof gen.guestRunsUsed === "number" ? gen.guestRunsUsed : guestRuns + 1;
+        setGuestRuns(nextUsed);
+        setGuestAiRuns(nextUsed);
+        saveGuestApplication({
+          id: gen.applicationId,
+          title,
+          company,
+          description: jobDescription,
+          status: "preparing",
+          location: null,
+          pageTarget: gen.pageTarget,
+          result: gen.result,
+        });
+      }
+      setGenerated(gen);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not prepare this application."); }
     finally { setBusy(false); }
   }
@@ -43,7 +94,12 @@ export function TailorWorkspace({ resumes }: { resumes: ResumeOption[] }) {
 
   return <div className="tailor-layout">
     <section className="panel tailor-form-panel">
-      <div className="tailor-form-title"><span className="tailor-icon"><WandSparkles size={18}/></span><div><h2>Start with a job description</h2><p>We’ll compare it with your CV and prepare role-specific drafts.</p></div></div>
+      <div className="tailor-form-title"><span className="tailor-icon"><WandSparkles size={18}/></span><div><h2>Start with a job description</h2><p>{isGuest ? `Guest session: ${guestRemaining} of ${MAX_GUEST_AI_RUNS} free AI runs remaining (saved in browser cache).` : "We’ll compare it with your CV and prepare role-specific drafts."}</p></div></div>
+      {guestLimitReached && (
+        <p className="form-message" role="alert">
+          You’ve used both free guest AI runs. <Link href="/signup" style={{ textDecoration: "underline", fontWeight: 700 }}>Create a free account</Link> to continue tailoring.
+        </p>
+      )}
       {error && <p className="form-message" role="alert">{error}</p>}
       <form onSubmit={submit}>
         <div className="field"><label htmlFor="resumeId">Base CV</label><select id="resumeId" name="resumeId" required defaultValue={resumes[0].id} className="form-select">{resumes.map((resume) => <option key={resume.id} value={resume.id}>{resume.file_name}</option>)}</select></div>
@@ -51,11 +107,11 @@ export function TailorWorkspace({ resumes }: { resumes: ResumeOption[] }) {
         <div className="field"><label htmlFor="pageTarget">Resume length</label><select id="pageTarget" name="pageTarget" className="form-select" defaultValue="2"><option value="1">Aim for 1 page</option><option value="2">Aim for 2 pages</option><option value="3">Aim for 3 pages</option></select><small className="field-hint">Careerflow will prioritize the most relevant experience for this length.</small></div>
         <div className="field"><label htmlFor="jobDescription">Job description</label><textarea id="jobDescription" name="jobDescription" placeholder="Paste the full job description here…" rows={10} maxLength={30000} required/></div>
         <label className="consent-row"><input type="checkbox" name="consent" required/><span>I understand the selected CV text and job description will be sent to OpenAI to prepare these drafts.</span></label>
-        <button className="button button-primary tailor-submit" type="submit" disabled={busy}>{busy ? <><span className="button-spinner"/> Careerflow is working…</> : <>Tailor my application <ArrowRight size={17}/></>}</button>
+        <button className="button button-primary tailor-submit" type="submit" disabled={busy || guestLimitReached}>{busy ? <><span className="button-spinner"/> Careerflow is working…</> : guestLimitReached ? "Guest AI limit reached (2/2)" : <>Tailor my application <ArrowRight size={17}/></>}</button>
         <p className="grounding-note"><Sparkles size={14}/> Your drafts use your CV as their source. Gaps stay visible; experience is never invented.</p>
       </form>
     </section>
-    {generated ? <TailoringEditor key={generated.applicationId} applicationId={generated.applicationId} initial={generated.result} initialPageTarget={generated.pageTarget}/> : busy ? <TailoringProgress step={progressStep}/> : error ? <aside className="tailor-side panel tailor-error-panel"><span className="tailor-icon"><FileText size={18}/></span><h2>We hit a snag while saving</h2><p>{error}</p>{savedApplicationId && <Link href={`/applications/${savedApplicationId}`} className="subtle-link">Open the saved role <ArrowRight size={14}/></Link>}<small>Your CV and job details are still here. You can fix the issue and try again.</small></aside> : <aside className="tailor-side panel"><div className="tailor-side-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><span className="orbit-node node-one"/><span className="orbit-node node-two"/><span className="orbit-node node-three"/><span className="orbit-center"><WandSparkles size={25}/></span></div><h2>One role, thoughtfully prepared.</h2><p>See where your experience connects, make gaps clear, and shape a resume and cover letter for this opportunity.</p><div className="tailor-step"><span>01</span><div><strong>Compare evidence</strong><small>Requirements matched to CV details</small></div></div><div className="tailor-step"><span>02</span><div><strong>Shape your materials</strong><small>Editable role-specific drafts</small></div></div></aside>}
+    {generated ? <TailoringEditor key={generated.applicationId} applicationId={generated.applicationId} initial={generated.result} initialPageTarget={generated.pageTarget} isGuest={isGuest}/> : busy ? <TailoringProgress step={progressStep}/> : error ? <aside className="tailor-side panel tailor-error-panel"><span className="tailor-icon"><FileText size={18}/></span><h2>We hit a snag while saving</h2><p>{error}</p>{savedApplicationId && <Link href={`/applications/${savedApplicationId}`} className="subtle-link">Open the saved role <ArrowRight size={14}/></Link>}<small>Your CV and job details are still here. You can fix the issue and try again.</small></aside> : <aside className="tailor-side panel"><div className="tailor-side-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><span className="orbit-node node-one"/><span className="orbit-node node-two"/><span className="orbit-node node-three"/><span className="orbit-center"><WandSparkles size={25}/></span></div><h2>One role, thoughtfully prepared.</h2><p>See where your experience connects, make gaps clear, and shape a resume and cover letter for this opportunity.</p><div className="tailor-step"><span>01</span><div><strong>Compare evidence</strong><small>Requirements matched to CV details</small></div></div><div className="tailor-step"><span>02</span><div><strong>Shape your materials</strong><small>Editable role-specific drafts</small></div></div></aside>}
   </div>;
 }
 
@@ -72,7 +128,7 @@ function TailoringProgress({ step }: { step: number }) {
   </aside>;
 }
 
-export function TailoringEditor({ applicationId, initial, initialPageTarget = 2 }: { applicationId: string; initial: Result; initialPageTarget?: number }) {
+export function TailoringEditor({ applicationId, initial, initialPageTarget = 2, isGuest = false }: { applicationId: string; initial: Result; initialPageTarget?: number; isGuest?: boolean }) {
   const [tab, setTab] = useState<"fit" | "resume" | "letter">("fit");
   const [resumeDraft, setResumeDraft] = useState(initial.tailoredResume);
   const [coverLetter, setCoverLetter] = useState(initial.coverLetter);
@@ -85,7 +141,18 @@ export function TailoringEditor({ applicationId, initial, initialPageTarget = 2 
   async function save() {
     setSaving(true); setStatus("");
     try {
-      const response = await fetch(`/api/tailor/${applicationId}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ tailoredResume: resumeDraft, coverLetter }) });
+      if (isGuest) {
+        const existing = getGuestApplicationById(applicationId);
+        if (existing) {
+          saveGuestApplication({
+            ...existing,
+            result: { ...initial, tailoredResume: resumeDraft, coverLetter },
+          });
+        }
+        setStatus("Your edits are saved in your browser cache.");
+        return;
+      }
+      const response = await fetch(`/careerflow/api/tailor/${applicationId}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ tailoredResume: resumeDraft, coverLetter }) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || "Could not save edits.");
       setStatus("Your edits are saved.");
     } catch (e) { setStatus(e instanceof Error ? e.message : "Could not save edits."); }

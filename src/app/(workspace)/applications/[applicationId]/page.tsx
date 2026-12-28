@@ -5,11 +5,14 @@ import { PageHeading } from "@/components/app-shell";
 import { TailoringEditor, type Result } from "@/components/tailor-workspace";
 import { ApplicationDeleteButton } from "@/components/application-delete-button";
 import { createClient } from "@/lib/supabase/server";
+import { isGuestRequest } from "@/lib/auth-mode";
+import { GuestApplicationDetailView } from "@/components/guest-workspace-views";
 
 type RouteProps = { params: Promise<{ applicationId: string }> };
 
 export default async function ApplicationDetailPage({ params }: RouteProps) {
   const { applicationId } = await params;
+  if (await isGuestRequest()) return <GuestApplicationDetailView applicationId={applicationId} />;
   const supabase = await createClient();
   const { data: application } = await supabase.from("applications").select("id, title, company, description, status, location, created_at").eq("id", applicationId).single();
   if (!application) notFound();

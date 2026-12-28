@@ -2,8 +2,11 @@ import Link from "next/link";
 import { ArrowRight, BriefcaseBusiness, Plus } from "lucide-react";
 import { CreateApplicationLink, PageHeading } from "@/components/app-shell";
 import { createClient } from "@/lib/supabase/server";
+import { isGuestRequest } from "@/lib/auth-mode";
+import { GuestApplicationsView } from "@/components/guest-workspace-views";
 
 export default async function ApplicationsPage() {
+  if (await isGuestRequest()) return <GuestApplicationsView />;
   const supabase = await createClient();
   const { data } = await supabase.from("applications").select("id, title, company, status, location, updated_at").order("updated_at", { ascending: false });
   const rows = data ?? [];

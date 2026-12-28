@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { isGuestModeClient, saveGuestApplication } from "@/lib/guest-store";
 
 export function NewApplicationForm() {
   const router = useRouter(); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
@@ -11,6 +12,19 @@ export function NewApplicationForm() {
     event.preventDefault(); setBusy(true); setError("");
     const form = new FormData(event.currentTarget);
     try {
+      if (isGuestModeClient()) {
+        saveGuestApplication({
+          title: String(form.get("title")),
+          company: String(form.get("company")),
+          location: String(form.get("location") || "") || null,
+          source_url: String(form.get("source_url") || "") || null,
+          description: String(form.get("description") || "") || null,
+          status: "saved",
+        });
+        router.push("/applications");
+        router.refresh();
+        return;
+      }
       const supabase = createClient();
       const { error: insertError } = await supabase.from("applications").insert({
         title: String(form.get("title")), company: String(form.get("company")),

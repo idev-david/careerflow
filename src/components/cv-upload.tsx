@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { FileUp, FileText } from "lucide-react";
 import * as tus from "tus-js-client";
 import { createClient } from "@/lib/supabase/client";
+import { isGuestModeClient, saveGuestResume } from "@/lib/guest-store";
 
-export function CvUpload() {
+export function CvUpload({ onUploaded }: { onUploaded?: () => void }) {
   const router = useRouter();
   const [step, setStep] = useState<"idle" | "uploading" | "extracting">("idle"); const [progress, setProgress] = useState(0); const [message, setMessage] = useState(""); const [ok, setOk] = useState(false);
   const busy = step !== "idle";
@@ -17,6 +18,33 @@ export function CvUpload() {
     if (file.size > 10 * 1024 * 1024) { setMessage("The file must be smaller than 10 MB."); return; }
     setStep("uploading"); setProgress(0);
     try {
+      if (isGuestModeClient()) {
+        setProgress(50);
+        setStep("extracting");
+        setMessage("Extracting your CV text locally…");
+        const formData = new FormData();
+        formData.append("file", file);
+        const extractionResponse = await fetch("/careerflow/api/resumes/extract-guest", {
+          method: "POST",
+          body: formData,
+        });
+        const extraction = await extractionResponse.json();
+        if (!extractionResponse.ok) {
+          throw new Error(extraction.error || "Could not extract CV text.");
+        }
+        saveGuestResume({
+          file_name: extraction.fileName || file.name,
+          size_bytes: extraction.sizeBytes || file.size,
+          extracted_text: extraction.extractedText,
+        });
+        setProgress(100);
+        setOk(true);
+        setMessage("CV text extracted and saved in your browser cache. Ready for tailoring.");
+        onUploaded?.();
+        router.refresh();
+        return;
+      }
+
       const supabase = createClient();
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !session?.user) throw new Error("Please sign in again before uploading.");
@@ -57,6 +85,6 @@ export function CvUpload() {
     <label className="upload-drop" htmlFor="cv-file"><span className="upload-icon"><FileUp size={22}/></span><strong>{step === "uploading" ? `Uploading your CV… ${progress}%` : step === "extracting" ? "Extracting your CV text…" : "Choose a CV to upload"}</strong><span>PDF or DOCX · up to 10 MB</span><input id="cv-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={busy} onChange={(event) => upload(event.target.files?.[0])}/></label>
     {step === "uploading" && <div className="upload-progress-wrap"><div className="upload-progress-label"><span>Uploading securely</span><span>{progress}%</span></div><div className="upload-progress" role="progressbar" aria-label="CV upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{width:`${progress}%`}}/></div></div>}
     {step === "extracting" && <div className="extracting-note" role="status"><span className="loading-dot"/> Extracting text from your CV…</div>}
-    <div className="privacy-note"><FileText size={16}/> Your CV is stored in private storage and linked to your account.</div>
+    <div className="privacy-note"><FileText size={16}/> {isGuestModeClient() ? "Guest mode: your CV is stored only in your browser cache, never in the database." : "Your CV is stored in private storage and linked to your account."}</div>
   </section>;
 }

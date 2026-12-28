@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Sparkles } from "lucide-react";
+import { GuestContinueButton } from "@/components/guest-continue-button";
 
 export default function HomePage() {
   return (
@@ -18,6 +19,7 @@ export default function HomePage() {
         <p>Tailor your resume and cover letter to each role using your real experience, then keep every application organized.</p>
         <div className="hero-actions">
           <Link href="/signup" className="button button-primary">Get started <ArrowRight size={18} /></Link>
+          <GuestContinueButton />
           <Link href="/login" className="button button-secondary">I already have an account</Link>
         </div>
         <div className="welcome-note"><span className="note-icon"><Sparkles size={17} /></span><span>Built for your real experience. Your applications stay yours.</span></div>
