@@ -9,6 +9,7 @@ export default function HomePage() {
       <header className="public-header">
         <Link href="/" className="wordmark" aria-label="Careerflow home"><Image src="/careerflow/careerflow-logo.svg" alt="Careerflow" width={156} height={40} priority /></Link>
         <nav className="public-nav" aria-label="Account">
+          <GuestContinueButton label="Guest mode" className="text-link button-link" />
           <Link href="/login" className="text-link">Sign in</Link>
           <Link href="/signup" className="button button-primary button-small">Create account <ArrowRight size={16} /></Link>
         </nav>

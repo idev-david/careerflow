@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { clearGuestMode } from "@/lib/guest-store";
+import { GuestContinueButton } from "@/components/guest-continue-button";
 
 type Props = { mode: "login" | "signup" };
 
@@ -25,11 +27,13 @@ export function AuthForm({ mode }: Props) {
       if (signup) {
         const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/careerflow/auth/callback` } });
         if (error) throw error;
+        clearGuestMode();
         if (!data.session) { setSuccess(true); setMessage("Check your email to confirm your account, then come back here to sign in."); }
         else router.push("/tailor");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        clearGuestMode();
         router.push("/tailor");
       }
       router.refresh();
@@ -55,6 +59,9 @@ export function AuthForm({ mode }: Props) {
           <div className="field"><label htmlFor="password">Password</label><input id="password" type="password" autoComplete={signup ? "new-password" : "current-password"} placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required /></div>
           <button className="button button-primary auth-submit" type="submit" disabled={busy}>{busy ? "Please wait…" : signup ? "Create account" : "Sign in"}<ArrowRight size={17} /></button>
         </form>
+        <div style={{ marginTop: 10 }}>
+          <GuestContinueButton label="Continue in Guest mode" className="button button-secondary auth-submit" />
+        </div>
         <p className="config-message">{signup ? "Your account and job-search data are private to you." : "Having trouble signing in? Check your email and password, then try again."}</p>
         <div className="auth-switch">{signup ? "Already have an account? " : "New to Careerflow? "}<Link href={signup ? "/login" : "/signup"}>{signup ? "Sign in" : "Create an account"}</Link></div>
       </div></section>
