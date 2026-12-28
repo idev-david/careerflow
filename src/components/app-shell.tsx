@@ -30,7 +30,7 @@ export function AppShell({ email, isGuest = false, children }: { email: string; 
 
   return <div className="app-shell">
     <aside className="sidebar">
-      <Link href="/tailor" className="wordmark" aria-label="Careerflow tailoring workspace"><Image src="/careerflow-logo.svg" alt="Careerflow" width={156} height={40} priority /></Link>
+      <Link href="/tailor" className="wordmark" aria-label="Careerflow tailoring workspace"><Image src="/careerflow/careerflow-logo.svg" alt="Careerflow" width={156} height={40} priority /></Link>
       <div className="side-label">Workspace</div>
       <nav className="side-nav" aria-label="Workspace navigation">
         {nav.map(({ href, label, icon: Icon }) => <Link key={href} href={href} className={pathname === href ? "active" : ""}><Icon size={17} />{label}</Link>)}
