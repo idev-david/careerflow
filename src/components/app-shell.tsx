@@ -150,6 +150,26 @@ export function AppShell({ email, isGuest = false, children }: { email: string; 
       </header>
       {children}
     </main>
+    {signingOut && (
+      <div
+        role="status"
+        aria-live="polite"
+        style={{
+          position: "fixed",
+          inset: 0,
+          zIndex: 100,
+          display: "grid",
+          placeItems: "center",
+          background: "rgba(247, 249, 253, 0.72)",
+          backdropFilter: "blur(6px)",
+        }}
+      >
+        <div className="cf-loading-pill">
+          <span className="cf-loading-spinner" aria-hidden="true" />
+          <span>{isGuest ? "Exiting guest mode…" : "Signing out…"}</span>
+        </div>
+      </div>
+    )}
   </div>;
 }
 
